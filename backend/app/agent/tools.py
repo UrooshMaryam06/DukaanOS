@@ -45,6 +45,17 @@ def create_purchase_order(db, sku, shortage):
     p = db.query(Product).filter_by(sku=sku).first()
     if not p:
         return {"error": f"Unknown SKU {sku}"}
+    existing = (db.query(PurchaseOrderItem)
+                .join(PurchaseOrder, PurchaseOrderItem.purchase_order_id == PurchaseOrder.id)
+                .filter(PurchaseOrder.status == "draft", PurchaseOrderItem.product_id == p.id)
+                .first())
+    if existing:
+        po = db.get(PurchaseOrder, existing.purchase_order_id)
+        log_action(db, "create_purchase_order", "skipped",
+                   f"Draft PO #{po.id} for {p.name} already exists")
+        return {"po_id": po.id, "supplier": p.supplier.name, "quantity": existing.quantity,
+                "unit_cost": existing.unit_cost, "total_cost": po.total_cost,
+                "note": "Draft PO already existed; no new PO created"}
     moq = p.supplier.minimum_order_quantity
     qty = max(moq, math.ceil(shortage / moq) * moq)
     total = qty * p.cost_price
