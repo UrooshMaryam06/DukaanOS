@@ -78,3 +78,14 @@ def demo_reset(db=Depends(get_db)):
     db.query(AgentAction).delete()
     db.commit()
     return {"status": "reset", "message": "Samosa scenario restored"}
+
+
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
+
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard():
+    return FileResponse(DASHBOARD)

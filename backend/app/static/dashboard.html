@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DukaanOS - Kiryana Plus</title>
+<style>
+  :root { color-scheme: light dark; --bd: #8884; --muted: #888; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; max-width: 1100px; margin-inline: auto; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 0; font-size: 1.4rem; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  .sub { color: var(--muted); font-size: .85rem; }
+  button { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--bd); cursor: pointer; font-size: .9rem; }
+  button.primary { background: #1d9e75; color: #fff; border-color: #1d9e75; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 16px; margin-top: 16px; }
+  .card { border: 1px solid var(--bd); border-radius: 12px; padding: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bd); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-size: .75rem; }
+  .pending, .success, .approved { background: #1d9e7533; }
+  .awaiting_restock, .warning, .draft, .skipped { background: #ef9f2733; }
+  #report { white-space: pre-wrap; font-size: .85rem; margin: 0; }
+  #msg { margin-top: 12px; font-size: .85rem; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>DukaanOS</h1>
+    <div class="sub">Kiryana Plus operations agent</div>
+  </div>
+  <div>
+    <button id="reset">Reset demo</button>
+    <button id="run" class="primary">Run agent</button>
+  </div>
+</header>
+<div id="msg"></div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Agent report</h2>
+  <pre id="report">Click "Run agent" to review today's operations.</pre>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>Inventory</h2><div id="inventory"></div></div>
+  <div class="card"><h2>Orders</h2><div id="orders"></div></div>
+  <div class="card"><h2>Purchase orders</h2><div id="pos"></div></div>
+  <div class="card"><h2>Agent action log</h2><div id="actions"></div></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(url, method) {
+  const r = await fetch(url, { method: method || "GET" });
+  if (!r.ok) throw new Error(r.status + " " + (await r.text()));
+  return r.json();
+}
+
+function badge(v) { return '<span class="badge ' + esc(v) + '">' + esc(v) + "</span>"; }
+
+function table(rows, cols) {
+  if (!rows.length) return '<div class="sub">Nothing yet</div>';
+  const head = cols.map(c => "<th>" + esc(c[1]) + "</th>").join("");
+  const body = rows.map(r => "<tr>" + cols.map(c => {
+    const v = r[c[0]];
+    return "<td>" + (c[2] === "badge" ? badge(v) : esc(v)) + "</td>";
+  }).join("") + "</tr>").join("");
+  return "<table><tr>" + head + "</tr>" + body + "</table>";
+}
+
+async function load() {
+  const [inv, ord, pos, act] = await Promise.all([
+    api("/inventory"), api("/orders"), api("/purchase-orders"), api("/agent/actions")
+  ]);
+  $("inventory").innerHTML = table(inv, [["sku","SKU"],["name","Product"],["stock","Stock"],["reorder_level","Reorder at"],["supplier","Supplier"]]);
+  $("orders").innerHTML = table(ord, [["id","#"],["customer","Customer"],["total_amount","PKR"],["status","Status","badge"]]);
+  $("pos").innerHTML = table(pos, [["id","PO #"],["supplier","Supplier"],["total_cost","PKR"],["status","Status","badge"]]);
+  $("actions").innerHTML = table(act, [["id","#"],["tool","Tool"],["status","Status","badge"],["description","Description"]]);
+}
+
+function busy(on, text) {
+  $("run").disabled = on; $("reset").disabled = on;
+  $("msg").textContent = text || "";
+}
+
+$("run").onclick = async () => {
+  busy(true, "Agent is running, this can take up to a minute...");
+  try {
+    const res = await api("/agent/run", "POST");
+    $("report").textContent = res.report;
+    busy(false, "Done with " + res.model + ". Tools called: " + res.tools_called.join(", "));
+  } catch (e) {
+    busy(false, "Agent failed: " + e.message);
+  }
+  load();
+};
+
+$("reset").onclick = async () => {
+  busy(true, "Resetting...");
+  try {
+    await api("/demo/reset", "POST");
+    $("report").textContent = 'Click "Run agent" to review today\'s operations.';
+    busy(false, "Demo reset.");
+  } catch (e) {
+    busy(false, "Reset failed: " + e.message);
+  }
+  load();
+};
+
+load().catch(e => { $("msg").textContent = "Could not load data: " + e.message; });
+</script>
+</body>
+</html>
