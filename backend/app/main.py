@@ -89,3 +89,17 @@ DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
 @app.get("/dashboard", include_in_schema=False)
 def dashboard():
     return FileResponse(DASHBOARD)
+
+
+@app.post("/purchase-orders/{po_id}/approve")
+def approve_po(po_id: int, db=Depends(get_db)):
+    po = db.get(PurchaseOrder, po_id)
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    if po.status != "draft":
+        raise HTTPException(status_code=400, detail=f"PO is already {po.status}")
+    po.status = "approved"
+    db.add(AgentAction(tool_name="human_approval", status="success",
+                       description=f"PO #{po.id} approved by shop owner"))
+    db.commit()
+    return {"id": po.id, "status": po.status}

@@ -79,7 +79,13 @@ async function load() {
   ]);
   $("inventory").innerHTML = table(inv, [["sku","SKU"],["name","Product"],["stock","Stock"],["reorder_level","Reorder at"],["supplier","Supplier"]]);
   $("orders").innerHTML = table(ord, [["id","#"],["customer","Customer"],["total_amount","PKR"],["status","Status","badge"]]);
-  $("pos").innerHTML = table(pos, [["id","PO #"],["supplier","Supplier"],["total_cost","PKR"],["status","Status","badge"]]);
+  $("pos").innerHTML = pos.length
+    ? "<table><tr><th>PO #</th><th>Supplier</th><th>PKR</th><th>Status</th><th></th></tr>" +
+      pos.map(p => "<tr><td>" + esc(p.id) + "</td><td>" + esc(p.supplier) + "</td><td>" + esc(p.total_cost) +
+        "</td><td>" + badge(p.status) + "</td><td>" +
+        (p.status === "draft" ? '<button class="primary" onclick="approvePO(' + Number(p.id) + ')">Approve</button>' : "") +
+        "</td></tr>").join("") + "</table>"
+    : '<div class="sub">Nothing yet</div>';
   $("actions").innerHTML = table(act, [["id","#"],["tool","Tool"],["status","Status","badge"],["description","Description"]]);
 }
 
@@ -111,6 +117,17 @@ $("reset").onclick = async () => {
   }
   load();
 };
+
+async function approvePO(id) {
+  busy(true, "Approving PO #" + id + "...");
+  try {
+    await api("/purchase-orders/" + id + "/approve", "POST");
+    busy(false, "PO #" + id + " approved.");
+  } catch (e) {
+    busy(false, "Approve failed: " + e.message);
+  }
+  load();
+}
 
 load().catch(e => { $("msg").textContent = "Could not load data: " + e.message; });
 </script>
