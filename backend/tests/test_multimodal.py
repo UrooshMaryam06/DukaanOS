@@ -1,6 +1,7 @@
 import unittest
 import os
 import sys
+from unittest.mock import patch
 
 # Ensure backend directory is in path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -8,6 +9,11 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app.agent.multimodal import parse_voice_transcript_or_text, parse_parchi_image
 
 class TestMultimodalEngine(unittest.TestCase):
+    def setUp(self):
+        client_patch = patch("app.agent.multimodal.get_client", return_value=None)
+        client_patch.start()
+        self.addCleanup(client_patch.stop)
+
     def test_parse_voice_order(self):
         # Roman Urdu order
         transcript = "Salam bhae, Zubair Canteen ke liye 10 samosa pack aur 5 biscuits bhej do"
@@ -34,13 +40,13 @@ class TestMultimodalEngine(unittest.TestCase):
         self.assertIsNotNone(result.get("payment"))
         self.assertEqual(result["payment"]["amount"], 5000)
 
-    def test_parse_parchi_receipt(self):
-        # Test preset fallback / heuristic parser
-        sample_b64 = "preset_parchi_1"
-        result = parse_parchi_image(image_base64=sample_b64)
+    def test_unavailable_vision_does_not_invent_parchi_items(self):
+        with patch("app.agent.multimodal.get_client", return_value=None):
+            result = parse_parchi_image(image_base64="dGVzdA==")
         self.assertIn("items", result)
-        self.assertGreaterEqual(len(result["items"]), 2)
-        self.assertIn("customer_name", result)
+        self.assertEqual(result["items"], [])
+        self.assertEqual(result["confidence"], 0.0)
+        self.assertEqual(result["status"], "needs_review")
 
 if __name__ == "__main__":
     unittest.main()

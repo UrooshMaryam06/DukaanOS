@@ -116,13 +116,19 @@ def record_payment(db, customer_name: str, amount: float, note: str = "Cash sett
     c = db.query(Customer).filter(Customer.name.ilike(f"%{customer_name}%")).first()
     if not c:
         return {"error": f"Customer '{customer_name}' not found"}
-    c.balance_owed = max(0.0, c.balance_owed - amount)
+    if amount <= 0:
+        raise ValueError("Payment amount must be greater than zero")
+    if amount > c.balance_owed:
+        raise ValueError(f"Payment exceeds the outstanding balance of Rs. {c.balance_owed:,.0f}")
+    c.balance_owed -= amount
     if c.balance_owed == 0:
         c.days_overdue = 0
     db.add(LedgerEntry(customer=c.name, amount=-amount, note=note))
     cp = db.query(CashPosition).first()
-    if cp:
-        cp.cash_on_hand += amount
+    if cp is None:
+        cp = CashPosition(cash_on_hand=0.0, shop_id=c.shop_id)
+        db.add(cp)
+    cp.cash_on_hand += amount
     db.commit()
     log_action(db, "record_payment", "success", f"Recorded payment of Rs. {amount:,.0f} for {c.name}. New balance: Rs. {c.balance_owed:,.0f}")
     return {"customer": c.name, "amount_paid": amount, "new_balance": c.balance_owed, "days_overdue": c.days_overdue}

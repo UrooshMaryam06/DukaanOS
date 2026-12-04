@@ -183,7 +183,7 @@ def get_current_profile(current_user: User = Depends(get_current_user), db: Sess
             "name": shop.name if shop else "Ahmed General Store",
             "type": shop.shop_type if shop else "Kiryana & Wholesale",
             "city": shop.city if shop else "Islamabad",
-            "cash_on_hand": cp.cash_on_hand if cp else 86000.0
+            "cash_on_hand": cp.cash_on_hand if cp else 0.0
         }
     }
 

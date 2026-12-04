@@ -4,7 +4,7 @@ from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
-from app.database.database import SessionLocal, engine, Base
+from app.database.database import SessionLocal, engine, Base, ensure_business_schema
 from app.database.models import (Product, Order, Supplier, PurchaseOrder,
                                  PurchaseOrderItem, AgentAction)
 from app.database.seed import seed
@@ -41,9 +41,11 @@ class RunRequest(BaseModel):
 def startup_event():
     # Automatically ensure tables and initial demo data are present
     Base.metadata.create_all(engine)
+    ensure_business_schema()
     db = SessionLocal()
     try:
-        if db.query(Product).count() == 0 or db.query(Order).count() == 0:
+        from app.database.models_v2 import Shop
+        if db.query(Shop).count() == 0:
             seed(force_refresh=False)
     finally:
         db.close()
@@ -124,14 +126,17 @@ def approve_po(po_id: int, db=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Purchase order not found")
     if po.status != "draft":
         raise HTTPException(status_code=400, detail=f"PO is already {po.status}")
-    po.status = "approved"
     from app.database.models_v2 import CashPosition
     cp = db.query(CashPosition).first()
+    cash_available = cp.cash_on_hand if cp else 0.0
+    if cash_available < po.total_cost:
+        raise HTTPException(status_code=409, detail=f"Insufficient cash: Rs. {cash_available:,.0f} available")
     if cp:
-        cp.cash_on_hand = max(0.0, cp.cash_on_hand - po.total_cost)
+        cp.cash_on_hand -= po.total_cost
     for it in po.items:
         if it.product and it.product.inventory:
             it.product.inventory.quantity += it.quantity
+    po.status = "received"
     db.add(AgentAction(tool_name="human_approval", status="success",
                        description=f"PO #{po.id} approved by shop owner (PKR {po.total_cost:,.0f} paid)"))
     db.commit()

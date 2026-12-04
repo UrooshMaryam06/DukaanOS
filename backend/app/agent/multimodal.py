@@ -23,35 +23,40 @@ def get_client() -> Optional[genai.Client]:
         return None
 
 
-def parse_voice_transcript_or_text(text: str, audio_bytes: Optional[bytes] = None, mime_type: str = "audio/mp3") -> Dict[str, Any]:
+def parse_voice_transcript_or_text(
+    text: str,
+    audio_bytes: Optional[bytes] = None,
+    mime_type: str = "audio/mp3",
+    product_catalog: Optional[List[Dict[str, str]]] = None,
+) -> Dict[str, Any]:
     """Parse Roman Urdu, Urdu or English voice transcript into structured intent (order, policy, payment)."""
     client = get_client()
+    catalog = product_catalog or [
+        {"sku": "FRZ-SAM-24", "name": "Frozen Samosa Pack (24 pcs)"},
+        {"sku": "FRZ-FRY-25", "name": "French Fries 2.5kg"},
+        {"sku": "SNK-CHP-12", "name": "Masala Chips (Box)"},
+        {"sku": "SNK-NIM-400", "name": "Nimko Mix 400g"},
+        {"sku": "BIS-CRM-12", "name": "Cream Biscuits Carton"},
+        {"sku": "DRK-COL-6", "name": "Coke Carton"},
+        {"sku": "DRK-WAT-12", "name": "Mineral Water 500ml"},
+        {"sku": "BAS-OIL-5L", "name": "Cooking Oil 5L"},
+        {"sku": "BAS-TEA-430", "name": "Tapal Danedar Tea 430g"},
+        {"sku": "BAS-SUG-1K", "name": "Sugar 1kg"},
+        {"sku": "BAS-SRF-1K", "name": "Surf Excel Detergent 1kg"},
+        {"sku": "SNK-SHN-MAS", "name": "Shan Biryani Masala"},
+    ]
+    product_list = "\n".join(f"- {p['sku']}: {p['name']}" for p in catalog)
     raw_prompt = f"""
 You are the AI assistant for DukaanOS, a retail operating system for Pakistani shops (kiryana/wholesale).
 Analyze the following shopkeeper or customer speech transcript (often in Roman Urdu, Urdu, or English).
 
 Transcript: "{text}"
 
-Available Products SKUs & Names:
-- FRZ-SAM-24: Frozen Samosa Pack (24 pcs)
-- FRZ-SPR-20: Chicken Spring Rolls (20 pcs)
-- FRZ-NUG-1K: Chicken Nuggets 1kg
-- FRZ-KAB-12: Seekh Kabab (12 pcs)
-- FRZ-FRY-25: French Fries 2.5kg
-- SNK-CHP-12: Masala Chips
-- SNK-NIM-400: Nimko Mix 400g
-- SNK-CHA-350: Chana Chaat Mix 350g
-- BIS-CRM-12: Cream Biscuits
-- BIS-WAF-24: Chocolate Wafers
-- DRK-COL-6: Cola 1.5L
-- DRK-JUI-24: Juice Boxes 200ml
-- DRK-WAT-12: Mineral Water 500ml
-- BAS-OIL-5L: Cooking Oil 5L
-- BAS-TEA-430: Tea 430g
-- BAS-SUG-1K: Sugar 1kg
+Available Products SKUs & Names (match only to this catalog):
+{product_list}
 
 Common Customers:
-- Ali Traders, Zubair Canteen, Fatima Bakery, Hira Cafe, Bilal General Store, Noor Mart
+- Ali Traders, Zubair Canteen, Fatima Bakery, Hira Cafe, Bilal Traders, Noor Mart, Tariq Snacks
 
 Return valid JSON with:
 {{
@@ -95,10 +100,7 @@ Respond ONLY with the JSON object.
         m_days = re.search(r"(\d+)\s*(?:days?|din|dino)", t_lower) or re.search(r"(\d+)", t_lower)
         days = int(m_days.group(1)) if m_days else 30
         
-        target = "all"
-        for name in ["Zubair", "Ali", "Fatima", "Hira", "Bilal", "Noor"]:
-            if name.lower() in t_lower:
-                target = f"{name} Canteen" if name == "Zubair" else f"{name} Bakery" if name == "Fatima" else f"{name} Cafe" if name == "Hira" else f"{name} Traders" if name == "Ali" else f"{name} General Store"
+        target = _customer_in_text(t_lower) or "all"
         
         return {
             "intent": "create_policy",
@@ -121,10 +123,7 @@ Respond ONLY with the JSON object.
     if m_payment and any(w in t_lower for w in ["jama", "diye", "paid", "payment", "wasool"]):
         amt_str = m_payment.group(1).replace(",", "")
         amt = float(amt_str)
-        target = "Ali Traders"
-        for name in ["Zubair", "Ali", "Fatima", "Hira", "Bilal", "Noor"]:
-            if name.lower() in t_lower:
-                target = f"{name} Canteen" if name == "Zubair" else f"{name} Bakery" if name == "Fatima" else name
+        target = _customer_in_text(t_lower)
         return {
             "intent": "record_payment",
             "customer_name": target,
@@ -139,72 +138,88 @@ Respond ONLY with the JSON object.
             "summary": f"Received PKR {amt:,.0f} payment from {target}."
         }
 
-    # 3. Default to order creation
-    target = "Fatima Bakery"
-    for name in ["Zubair", "Ali", "Fatima", "Hira", "Bilal", "Noor"]:
-        if name.lower() in t_lower:
-            target = f"{name} Canteen" if name == "Zubair" else f"{name} Bakery" if name == "Fatima" else f"{name} Cafe" if name == "Hira" else f"{name} Traders" if name == "Ali" else f"{name} General Store"
-
+    # 3. Create an order only when the transcript contains identifiable products and quantities.
     items = []
-    if "samosa" in t_lower or "samose" in t_lower:
-        m = re.search(r"(\d+)\s*(?:pack|carton|packet)?\s*samos", t_lower) or re.search(r"samos\w*\s*(\d+)", t_lower)
-        qty = int(m.group(1)) if m else 3
-        items.append({"sku": "FRZ-SAM-24", "quantity": qty, "product_name": "Frozen Samosa Pack (24 pcs)"})
-    if "biscuit" in t_lower or "biscuits" in t_lower:
-        m = re.search(r"(\d+)\s*(?:pack|box|packet)?\s*biscuit", t_lower) or re.search(r"biscuit\w*\s*(\d+)", t_lower)
-        qty = int(m.group(1)) if m else 2
-        items.append({"sku": "BIS-CRM-12", "quantity": qty, "product_name": "Cream Biscuits"})
-    if "cola" in t_lower or "coke" in t_lower:
-        m = re.search(r"(\d+)\s*(?:pack|carton)?\s*col", t_lower) or re.search(r"col\w*\s*(\d+)", t_lower)
-        qty = int(m.group(1)) if m else 3
-        items.append({"sku": "DRK-COL-6", "quantity": qty, "product_name": "Cola 1.5L"})
-    if not items:
-        items.append({"sku": "FRZ-SAM-24", "quantity": 3, "product_name": "Frozen Samosa Pack (24 pcs)"})
+    aliases = [
+        ("FRZ-SAM-24", ("samosa", "samose")),
+        ("FRZ-FRY-25", ("french fries", "fries")),
+        ("SNK-CHP-12", ("chips",)),
+        ("SNK-NIM-400", ("nimko",)),
+        ("BIS-CRM-12", ("biscuits", "biscuit")),
+        ("DRK-COL-6", ("coke", "cola")),
+        ("DRK-WAT-12", ("water",)),
+        ("BAS-OIL-5L", ("oil", "dalda", "sufi")),
+        ("BAS-TEA-430", ("tapal", "chai", "tea")),
+        ("BAS-SUG-1K", ("cheeni", "sugar")),
+        ("BAS-SRF-1K", ("surf",)),
+        ("SNK-SHN-MAS", ("biryani masala", "shan masala")),
+    ]
+    catalog_names = {product["sku"]: product["name"] for product in catalog}
+    for sku, product_aliases in aliases:
+        if sku not in catalog_names:
+            continue
+        for alias in product_aliases:
+            match = re.search(
+                rf"\b(\d+)\s*(?:(?:cartons?|packs?|packets?|boxes|box|dabba|tins?|kg|bottles?|pcs)\s*)?{re.escape(alias)}\b",
+                t_lower,
+            )
+            if match:
+                items.append({"sku": sku, "quantity": int(match.group(1)), "product_name": catalog_names[sku]})
+                break
 
     items_desc = ", ".join(f"{it['quantity']}x {it['product_name']}" for it in items)
     return {
-        "intent": "create_order",
-        "customer_name": target,
+        "intent": "create_order" if items else "general_inquiry",
+        "customer_name": _customer_in_text(t_lower),
         "language_detected": "Roman Urdu",
-        "confidence": 0.88,
+        "confidence": 0.8 if items and _customer_in_text(t_lower) else 0.45 if items else 0.0,
         "order_items": items,
         "policy_rule": None,
         "payment": None,
-        "summary": f"New order parsed for {target}: {items_desc}"
+        "summary": f"Order items detected ({items_desc}); customer identification required." if items and not _customer_in_text(t_lower)
+        else f"New order parsed for {_customer_in_text(t_lower)}: {items_desc}" if items
+        else "No products and quantities could be identified. Please review the transcript."
     }
 
 
+def _customer_in_text(text: str) -> Optional[str]:
+    customers = [
+        "Ali Traders", "Zubair Canteen", "Fatima Bakery", "Hira Cafe",
+        "Bilal Traders", "Noor Mart", "Tariq Snacks",
+    ]
+    return next((name for name in customers if name.lower() in text), None)
 
-def parse_parchi_image(image_base64: str, mime_type: str = "image/jpeg") -> Dict[str, Any]:
+
+
+def parse_parchi_image(
+    image_base64: str,
+    mime_type: str = "image/jpeg",
+    product_catalog: Optional[List[Dict[str, str]]] = None,
+) -> Dict[str, Any]:
     """Parse handwritten Urdu/English paper invoice slip (parchi) using Gemini Vision."""
     client = get_client()
     clean_b64 = image_base64.split(",")[-1] if "," in image_base64 else image_base64
-    
+    catalog = product_catalog or []
+    product_list = "\n".join(f"- {p['sku']}: {p['name']}" for p in catalog)
     prompt = """
 You are an expert OCR and retail operations AI for Pakistani Kiryana shops.
 Look at this handwritten order slip / parchi.
 Extract:
 1. Customer Name (e.g. Fatima Bakery, Zubair Canteen, Ali Traders)
 2. List of items with estimated quantities
-3. Match items to best fitting SKUs:
-   - FRZ-SAM-24: Frozen Samosa Pack (24 pcs)
-   - FRZ-SPR-20: Chicken Spring Rolls (20 pcs)
-   - SNK-CHP-12: Masala Chips
-   - BIS-CRM-12: Cream Biscuits
-   - DRK-COL-6: Cola 1.5L
-   - BAS-OIL-5L: Cooking Oil 5L
-   - BAS-TEA-430: Tea 430g
+3. Match items only to the available product catalog below. If a match is uncertain, use a null SKU and preserve the handwritten item name.
 
 Return strictly valid JSON:
 {
   "customer_name": "string",
   "document_type": "handwritten_parchi",
   "notes": "string",
+  "confidence": 0.0,
   "items": [
-    {"sku": "FRZ-SAM-24", "quantity": 4, "detected_name": "Samosa pack"}
+    {"sku": "SKU or null", "quantity": 4, "detected_name": "handwritten item name"}
   ]
 }
-"""
+""".replace("the available product catalog below", f"the available product catalog below:\n{product_list}")
     if client:
         try:
             image_part = types.Part.from_bytes(data=base64.b64decode(clean_b64), mime_type=mime_type)
@@ -213,17 +228,19 @@ Return strictly valid JSON:
                 contents=[image_part, prompt]
             )
             raw = re.sub(r"^```json\s*|\s*```$", "", res.text.strip(), flags=re.MULTILINE)
-            return json.loads(raw)
+            parsed = json.loads(raw)
+            parsed["items"] = parsed.get("items") if isinstance(parsed.get("items"), list) else []
+            parsed["confidence"] = max(0.0, min(1.0, float(parsed.get("confidence", 0.5))))
+            parsed["status"] = "understood" if parsed["items"] else "needs_review"
+            return parsed
         except Exception as e:
-            print(f"[multimodal] Image OCR error: {e}. Using intelligent parchi fallback.")
+            print(f"[multimodal] Image OCR error: {e}")
 
-    # High quality fallback for synthetic/sample parchi demo
     return {
-        "customer_name": "Fatima Bakery",
+        "customer_name": "",
         "document_type": "handwritten_parchi",
-        "notes": "Urdu handwritten slip scanned: 3 Samosa pack, 2 Cream Biscuits",
-        "items": [
-            {"sku": "FRZ-SAM-24", "quantity": 3, "detected_name": "Frozen Samosa Pack (24 pcs)"},
-            {"sku": "BIS-CRM-12", "quantity": 2, "detected_name": "Cream Biscuits"}
-        ]
+        "notes": "The handwriting could not be read confidently. Please review and enter the items.",
+        "items": [],
+        "confidence": 0.0,
+        "status": "needs_review",
     }

@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 load_dotenv()
@@ -33,4 +33,27 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_business_schema():
+    """Add fields introduced after the initial demo database was created."""
+    additions = {
+        "orders": {
+            "fulfilled_amount": "FLOAT",
+            "source_image": "TEXT",
+            "source_filename": "VARCHAR",
+        },
+        "order_items": {
+            "fulfilled_quantity": "INTEGER",
+        },
+    }
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        for table, columns in additions.items():
+            if not inspector.has_table(table):
+                continue
+            existing = {column["name"] for column in inspector.get_columns(table)}
+            for name, sql_type in columns.items():
+                if name not in existing:
+                    connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}"))
 

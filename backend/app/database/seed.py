@@ -24,8 +24,9 @@ PRODUCTS = [
     ("French Fries 2.5kg", "FRZ-FRY-25", "Frozen", "2.5 kg bag", 1250, 980, True, "frozen", 12, 6),              # Healthy (12 left)
     ("Masala Chips (Box)", "SNK-CHP-12", "Snacks", "pack of 12", 580, 480, False, "snacks", 32, 12),             # Healthy (32 left)
     ("Nimko Mix 400g", "SNK-NIM-400", "Snacks", "400 g pack", 240, 190, False, "snacks", 22, 10),               # Healthy (22 left)
-    ("Cola 1.5L Pack", "DRK-COL-6", "Drinks", "pack of 6", 780, 650, False, "drinks", 18, 10),                  # Healthy (18 left)
+    ("Coke Carton", "DRK-COL-6", "Drinks", "carton", 780, 650, False, "drinks", 18, 10),                          # Healthy (18 left)
     ("Mineral Water 500ml", "DRK-WAT-12", "Drinks", "pack of 12", 420, 330, False, "drinks", 35, 15),             # Healthy (35 left)
+    ("Cream Biscuits Carton", "BIS-CRM-12", "Snacks", "carton", 830, 650, False, "snacks", 2, 5),                  # Scarce for partial-order demo
 ]
 
 # (name, phone, credit_limit, balance_owed, days_overdue, on_time_rate)
@@ -33,7 +34,7 @@ CUSTOMERS = [
     ("Zubair Canteen", "0321-9988776", 20000, 35500, 45, 0.40),       # High Risk: 45d overdue, limit exceeded
     ("Ali Traders", "0301-4455667", 80000, 12450, 0, 0.95),           # Prime customer, excellent credit history
     ("Fatima Bakery", "0333-1122334", 40000, 4320, 0, 0.98),          # Reliable cash/low-credit customer
-    ("Bilal General Store", "0300-8877665", 100000, 18500, 4, 0.92),  # Regular wholesale client (Healthy, high limit)
+    ("Bilal Traders", "0300-8877665", 100000, 18500, 4, 0.92),         # Regular wholesale client (Healthy, high limit)
     ("Hira Cafe", "0312-5544332", 30000, 8650, 18, 0.75),             # Overdue watch
     ("Noor Mart", "0345-2233445", 50000, 14200, 0, 0.92),             # Healthy retail client
     ("Tariq Snacks", "0322-7711223", 25000, 1850, 0, 0.96),           # Small reliable client
@@ -45,8 +46,8 @@ CUSTOMERS = [
 ORDERS = [
     # 1. Zubair Canteen: High Risk overdue -> AI Recommends HOLD
     ("Zubair Canteen", [("BAS-OIL-5L", 3), ("FRZ-SAM-24", 5)], "whatsapp", "pending"),
-    # 2. Bilal General Store: Large wholesale order -> AI Recommends APPROVE
-    ("Bilal General Store", [("BAS-OIL-5L", 3), ("BAS-TEA-430", 4), ("BAS-SRF-1K", 3), ("FRZ-FRY-25", 2)], "direct", "pending"),
+    # 2. Bilal Traders: valid stock for Coke and Surf, scarce biscuit stock -> AI recommends PARTIAL
+    ("Bilal Traders", [("DRK-COL-6", 2), ("BAS-SRF-1K", 5), ("BIS-CRM-12", 3)], "direct", "pending"),
     # 3. Hira Cafe: Scarce stock (Oil shortage after Bilal) -> AI Recommends PARTIAL
     ("Hira Cafe", [("BAS-OIL-5L", 4), ("FRZ-SAM-24", 4)], "parchi", "pending"),
     # 4. Noor Mart: Safe retail order -> AI Recommends APPROVE
@@ -61,7 +62,7 @@ ORDERS = [
 
 SAMPLE_WHATSAPP = [
     ("Zubair Canteen", "0321-9988776", "customer", "Salam bhai! 3 oil ke can aur 5 samosa pack bhej dein urgent.", "order"),
-    ("Bilal General Store", "0300-8877665", "customer", "Bhai wholesale order note karein: 3 Dalda Oil, 4 Tapal tea, 3 Surf Excel aur 2 french fries.", "order"),
+    ("Bilal Traders", "0300-8877665", "customer", "Bhai 2 Coke carton, 5 Surf aur 3 biscuit carton bhej dein.", "order"),
     ("Fatima Bakery", "0333-1122334", "customer", "Assalam o alaikum, 10 packet cheeni aur 2 dabba Tapal chai shaam tak bhijwa dein.", "order"),
     ("Ali Traders", "0301-4455667", "customer", "Bhai pichla Rs. 15,000 transfer kar diya hai, 4 surf excel aur 3 masala chips bhej dein.", "order"),
 ]
@@ -220,13 +221,15 @@ def seed(force_refresh=False):
                 unit_cost=samosa_prod.cost_price
             ))
 
-        # 9. Customer Payments & Ledger History
+        # 9. Opening customer Khata balances
         if db.query(LedgerEntry).count() == 0 or force_refresh:
-            db.add(LedgerEntry(customer="Ali Traders", amount=-15000.0, note="Bank transfer payment received against Khata", shop_id=shop.id))
-            db.add(LedgerEntry(customer="Bilal General Store", amount=-20000.0, note="Cash payment received at shop counter", shop_id=shop.id))
-            db.add(LedgerEntry(customer="Fatima Bakery", amount=-5000.0, note="Cash repayment for previous balance", shop_id=shop.id))
-            db.add(LedgerEntry(customer="Fatima Bakery", amount=4340.0, note="Order #6 dispatched (10x Sugar, 2x Tea, 1x Nimko)", shop_id=shop.id))
-            db.add(LedgerEntry(customer="Ali Traders", amount=7580.0, note="Order #7 dispatched (4x Surf, 3x Water, 2x Masala, 3x Chips)", shop_id=shop.id))
+            for name, _, _, balance, _, _ in CUSTOMERS:
+                db.add(LedgerEntry(
+                    customer=name,
+                    amount=balance,
+                    note="Opening demo Khata balance",
+                    shop_id=shop.id,
+                ))
 
         # 10. WhatsApp Messages
         if db.query(WhatsAppMessage).count() == 0 or force_refresh:
@@ -261,7 +264,6 @@ def seed(force_refresh=False):
             db.add(AgentAction(tool_name="triage_orders", status="success", description="Triaged 5 pending orders: 3 safe, 1 partial stock shortage, 1 held (Rs. 13,550 risk avoided)."))
             db.add(AgentAction(tool_name="approve_order", status="success", description="Order #7 for Ali Traders approved & dispatched (Rs. 7,580)."))
             db.add(AgentAction(tool_name="approve_order", status="success", description="Order #6 for Fatima Bakery approved & dispatched (Rs. 4,340)."))
-            db.add(AgentAction(tool_name="record_payment", status="success", description="Recorded payment of Rs. 15,000 for Ali Traders. Khata updated."))
 
         db.commit()
         print(f"Database seeded successfully for shop: {shop.name} (User: {user.full_name})")

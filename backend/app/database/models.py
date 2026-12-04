@@ -43,6 +43,9 @@ class Order(Base):
     flag_reason = Column(Text)
     order_date = Column(DateTime, default=datetime.utcnow)
     total_amount = Column(Float, default=0)
+    fulfilled_amount = Column(Float, nullable=True)
+    source_image = Column(Text, nullable=True)
+    source_filename = Column(String, nullable=True)
     source = Column(String, default="direct") # direct, whatsapp, voice_note, parchi
     notes = Column(Text, nullable=True)
     items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
@@ -54,6 +57,7 @@ class OrderItem(Base):
     order_id = Column(Integer, ForeignKey("orders.id"))
     product_id = Column(Integer, ForeignKey("products.id"))
     quantity = Column(Integer)
+    fulfilled_quantity = Column(Integer, nullable=True)
     order = relationship("Order", back_populates="items")
     product = relationship("Product")
 

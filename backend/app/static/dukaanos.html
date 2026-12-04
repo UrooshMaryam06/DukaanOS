@@ -842,10 +842,6 @@ main.main-viewport {
       <div style="font-size: 11px; color: var(--text-dim); margin-top: 2px;">F-10 Markaz, Islamabad</div>
     </div>
 
-    <button class="btn btn-sm" onclick="resetDemoStore()" style="margin-top: 8px;">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-      Reset Demo State
-    </button>
   </aside>
 
   <!-- ============================================== -->
@@ -903,24 +899,31 @@ main.main-viewport {
         <div class="kpi-row">
           <div class="kpi-box">
             <div class="kpi-title">Today's Sales</div>
-            <div class="kpi-figure" id="kpiTodaySales" style="color: var(--emerald);">Rs. 11,920</div>
+            <div class="kpi-figure" id="kpiTodaySales" style="color: var(--emerald);">Rs. 0</div>
             <div class="kpi-note" id="kpiSalesMeta">2 orders dispatched today</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-title">Pending Orders</div>
-            <div class="kpi-figure" id="kpiPendingOrders">5</div>
-            <div class="kpi-note" id="kpiPendingMeta">Rs. 57,920 total pending</div>
+            <div class="kpi-figure" id="kpiPendingOrders">0</div>
+            <div class="kpi-note" id="kpiPendingMeta">Rs. 0 total pending</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-title">Total Udhaar</div>
-            <div class="kpi-figure" id="kpiMarketUdhaar" style="color: var(--amber);">Rs. 95,470</div>
-            <div class="kpi-note"><span id="kpiRiskDebt">Rs. 35,500</span> overdue >30 days</div>
+            <div class="kpi-figure" id="kpiMarketUdhaar" style="color: var(--amber);">Rs. 0</div>
+            <div class="kpi-note"><span id="kpiRiskDebt">Rs. 0</span> overdue / over limit</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-title">Cash Available</div>
-            <div class="kpi-figure" id="kpiCashOnHand">Rs. 84,650</div>
+            <div class="kpi-figure" id="kpiCashOnHand">Rs. 0</div>
             <div class="kpi-note">Liquid buffer for suppliers</div>
           </div>
+        </div>
+
+        <div class="kpi-row" style="margin-top: 12px;">
+          <div class="kpi-box"><div class="kpi-title">Payments Received Today</div><div class="kpi-figure" id="kpiPaymentsReceived">Rs. 0</div></div>
+          <div class="kpi-box"><div class="kpi-title">Inventory Value</div><div class="kpi-figure" id="kpiInventoryValue">Rs. 0</div></div>
+          <div class="kpi-box"><div class="kpi-title">Low Stock Items</div><div class="kpi-figure" id="kpiLowStock">0</div></div>
+          <div class="kpi-box"><div class="kpi-title">Draft Purchase Value</div><div class="kpi-figure" id="kpiPurchaseValue">Rs. 0</div></div>
         </div>
 
         <!-- ⚡ Needs Your Attention (The Signature Radar) -->
@@ -928,54 +931,14 @@ main.main-viewport {
           <div class="attention-top">
             <div class="attention-headline">
               <span>⚡</span>
-              <span>Needs Your Attention (3 items)</span>
+              <span id="attentionHeadline">Needs Your Attention (0 items)</span>
             </div>
             <button class="btn btn-sm btn-primary" onclick="runAhmedMorningStory()">
-              ▶ Run 30s Guided Morning Triage
+              ▶ Fulfill One Safe Order
             </button>
           </div>
 
-          <!-- Item 1: Zubair Debt -->
-          <div class="attention-row">
-            <div class="attention-left">
-              <div class="attention-badge-icon risk">!</div>
-              <div>
-                <div style="font-weight: 700; font-size: 13.5px;">Zubair Canteen requested Rs. 13,550 on credit</div>
-                <div style="font-size: 12px; color: var(--text-muted);">
-                  Already owes <strong>Rs. 35,500</strong> · <strong>45 days overdue</strong> (Limit: Rs. 20,000). AI recommends HOLD.
-                </div>
-              </div>
-            </div>
-            <button class="btn btn-sm btn-danger" onclick="switchTab('orders')">Review Order</button>
-          </div>
-
-          <!-- Item 2: Cooking Oil Low -->
-          <div class="attention-row">
-            <div class="attention-left">
-              <div class="attention-badge-icon warn">📉</div>
-              <div>
-                <div style="font-weight: 700; font-size: 13.5px;">Cooking Oil 5L is down to 6 tins</div>
-                <div style="font-size: 12px; color: var(--text-muted);">
-                  Daily sales rate: 3 tins/day · Days until low stock: <strong>2 days remaining</strong>. Reorder point reached.
-                </div>
-              </div>
-            </div>
-            <button class="btn btn-sm" onclick="switchTab('inventory')">Check Stock</button>
-          </div>
-
-          <!-- Item 3: Supplier PO ready -->
-          <div class="attention-row">
-            <div class="attention-left">
-              <div class="attention-badge-icon info">📦</div>
-              <div>
-                <div style="font-weight: 700; font-size: 13.5px;">Sufi Oil Restock PO #1 ready for approval</div>
-                <div style="font-size: 12px; color: var(--text-muted);">
-                  Cost: <strong>Rs. 43,500</strong> · Cash Available: <strong>Rs. 84,650</strong> (Rs. 41,150 buffer after payment).
-                </div>
-              </div>
-            </div>
-            <button class="btn btn-sm btn-primary" onclick="switchTab('suppliers')">Approve PO</button>
-          </div>
+          <div id="attentionRows"></div>
         </div>
 
         <!-- Live Agent Activity Table -->
@@ -1019,7 +982,7 @@ main.main-viewport {
               <div class="section-title">Universal Multimodal Order Ingestion</div>
               <div class="section-desc">Ingest orders from Roman Urdu voice notes, paper slips (Parchis), and WhatsApp</div>
             </div>
-            <span class="badge badge-info">Gemini Powered</span>
+            <span class="badge badge-info">Image OCR · Merchant Review</span>
           </div>
 
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px;">
@@ -1036,17 +999,19 @@ main.main-viewport {
               </button>
             </div>
 
-            <!-- Parchi Button -->
+            <!-- Parchi Upload -->
             <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px;">
               <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
-                <span>📄</span> Handwritten Parchi (OCR)
+                <span>📄</span> Scan / Upload Parchi
               </div>
               <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-                Slip #402: 3 Samosa packs & 1 French Fries for Hira Cafe.
+                Take a photo, drop an image, or choose a handwritten order image.
               </p>
-              <button class="btn btn-sm btn-primary" onclick="triggerParchiOCRDemo()">
-                Scan Handwritten Parchi
+              <button class="btn btn-sm btn-primary" onclick="openParchiPicker()">
+                Scan Parchi
               </button>
+              <button class="btn btn-sm" onclick="loadSampleParchi()">Use Sample</button>
+              <input id="parchiFileInput" type="file" accept="image/*" capture="environment" hidden onchange="handleParchiFile(this.files && this.files[0])">
             </div>
 
             <!-- WhatsApp Inflow -->
@@ -1061,6 +1026,26 @@ main.main-viewport {
                 Simulate WhatsApp Message
               </button>
             </div>
+          </div>
+
+          <div id="parchiUploadPanel" class="section-block" style="display: none;">
+            <div id="parchiDropZone" style="border: 1px dashed var(--border); border-radius: var(--radius-md); padding: 18px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;" onclick="openParchiPicker()">
+              <img id="parchiPreview" alt="Uploaded handwritten parchi preview" style="display: none; max-width: 250px; max-height: 260px; object-fit: contain; border-radius: 8px;">
+              <div style="flex: 1; min-width: 220px;">
+                <div style="font-weight: 700;" id="parchiFileName">Drop a parchi image here or click to choose</div>
+                <div id="parchiImageInfo" style="font-size: 12px; color: var(--text-muted); margin-top: 4px;"></div>
+                <div style="display: flex; gap: 8px; margin-top: 12px;">
+                  <button class="btn btn-sm btn-primary" id="parchiAnalyzeButton" onclick="event.stopPropagation(); analyzeParchi()">Analyze Image</button>
+                  <button class="btn btn-sm" onclick="event.stopPropagation(); openParchiPicker()">Replace</button>
+                  <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); removeParchiImage()">Remove</button>
+                </div>
+              </div>
+            </div>
+            <div id="parchiWorkflow" style="display: none; margin-top: 14px; padding: 14px; background: var(--surface); border-radius: var(--radius-md);">
+              <div style="font-weight: 700; margin-bottom: 8px;">Parchi processing</div>
+              <div id="parchiWorkflowSteps"></div>
+            </div>
+            <div id="parchiReviewPanel" style="display: none; margin-top: 14px;"></div>
           </div>
 
           <!-- Multimodal Agent Step-by-Step Box -->
@@ -1109,6 +1094,11 @@ main.main-viewport {
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header"><div><div class="section-title">Order History</div><div class="section-desc">Approved, partially fulfilled, and held orders remain traceable here.</div></div></div>
+          <div id="orderHistoryList"></div>
         </div>
 
       </div>
@@ -1234,7 +1224,7 @@ main.main-viewport {
           <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between;">
             <div>
               <div style="font-size: 12px; color: var(--text-dim); text-transform: uppercase; font-weight: 700;">Current Cash Available</div>
-              <div style="font-size: 22px; font-weight: 800; color: var(--emerald);" id="suppliersCashOnHand">Rs. 84,650</div>
+              <div style="font-size: 22px; font-weight: 800; color: var(--emerald);" id="suppliersCashOnHand">Rs. 0</div>
             </div>
             <div style="font-size: 13px; color: var(--text-muted); max-width: 500px;">
               DukaanOS checks every purchase order against this cash reserve. An order is never approved if it threatens your store's operating liquidity.
@@ -1343,6 +1333,12 @@ main.main-viewport {
               DukaanOS utilizes redeemed Google Cloud credits for Vertex AI and the Gemini 2.5 Flash Lite API to transcribe spoken Roman Urdu, perform Gemini Vision OCR on handwritten Parchis, and power the autonomous Khata policy agent.
             </p>
           </div>
+
+          <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; margin-top: 24px;">
+            <div class="section-title">Demo Controls</div>
+            <div class="section-desc" style="margin: 6px 0 14px;">Restore the coherent starter shop data for another walkthrough. Current demo activity will be replaced.</div>
+            <button class="btn btn-sm btn-danger" onclick="resetDemoStore()">Reset Demo Data</button>
+          </div>
         </div>
 
       </div>
@@ -1367,12 +1363,8 @@ main.main-viewport {
       <!-- Critical Alert in Urdu -->
       <div class="sada-alert-box">
         <div>
-          <div class="sada-alert-text">
-            ⚠️ <strong>اہم اطلاع:</strong> زبیر کینٹین کا <strong>35,500 روپے ادھار 45 دن سے پرانا ہے!</strong>
-          </div>
-          <div style="font-size: 14px; color: #fecdd3; margin-top: 4px;">
-            زبیر نے 13,600 روپے کا مزید ادھار مانگا ہے۔ کیا آپ یہ آرڈر روکنا چاہتے ہیں؟
-          </div>
+          <div class="sada-alert-text" id="sadaRiskText">کوئی فوری خطرے کی اطلاع نہیں۔</div>
+          <div id="sadaRiskDetails" style="font-size: 14px; color: #fecdd3; margin-top: 4px;"></div>
         </div>
         <button class="btn btn-danger btn-lg" onclick="sadaHoldZubair()" style="font-weight: 700; white-space: nowrap;">
           ⚡ زبیر کا ادھار روکیں
@@ -1383,15 +1375,15 @@ main.main-viewport {
       <div class="sada-stats-row">
         <div class="sada-stat-box">
           <div class="sada-stat-label">آج کی کل فروخت</div>
-          <div class="sada-stat-val" id="sadaSalesVal" style="color: var(--emerald);">Rs. 11,920</div>
+          <div class="sada-stat-val" id="sadaSalesVal" style="color: var(--emerald);">Rs. 0</div>
         </div>
         <div class="sada-stat-box">
           <div class="sada-stat-label">مارکیٹ کا کل ادھار</div>
-          <div class="sada-stat-val" id="sadaUdhaarVal" style="color: var(--amber);">Rs. 95,470</div>
+          <div class="sada-stat-val" id="sadaUdhaarVal" style="color: var(--amber);">Rs. 0</div>
         </div>
         <div class="sada-stat-box">
           <div class="sada-stat-label">دکان میں موجود کیش</div>
-          <div class="sada-stat-val" id="sadaCashVal">Rs. 84,650</div>
+          <div class="sada-stat-val" id="sadaCashVal">Rs. 0</div>
         </div>
       </div>
 
@@ -1538,7 +1530,8 @@ const STATE = {
     customers: [],
     purchase_orders: [],
     actions: [],
-    cash: 86000
+    cash: 0,
+    metrics: {}
   },
   triage: {
     baseline: [],
@@ -1547,6 +1540,30 @@ const STATE = {
     flips: []
   }
 };
+let PARCHI_FILE = null;
+let PARCHI_DATA_URL = null;
+let PARCHI_RESULT = null;
+
+async function apiRequest(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+    try {
+      const body = await response.json();
+      detail = body.detail || detail;
+    } catch (err) {
+      console.error("Could not read API error response:", err);
+    }
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+function escapeHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+}
 
 function pkr(val) {
   return "Rs. " + Number(val || 0).toLocaleString('en-US');
@@ -1593,11 +1610,10 @@ function switchTab(tabId) {
 // Fetch Live State from Backend
 async function fetchLiveState() {
   try {
-    const res = await fetch("/api/v2/state");
-    if (!res.ok) throw new Error("State fetch failed: " + res.status);
-    const json = await res.json();
-    STATE.data = json.data || {};
-    STATE.triage = json.triage || {};
+    const [stateRes, triageRes] = await Promise.all([fetch("/api/v2/state"), fetch("/triage")]);
+    if (!stateRes.ok || !triageRes.ok) throw new Error("Could not load live shop state.");
+    STATE.data = await stateRes.json();
+    STATE.triage = await triageRes.json();
 
     renderHome();
     renderOrders();
@@ -1605,6 +1621,7 @@ async function fetchLiveState() {
     renderInventory();
     renderSuppliers();
     updateNavigationBadges();
+    if (STATE.simpleMode) renderSadaMode();
   } catch (err) {
     console.error("State fetch error:", err);
   }
@@ -1618,7 +1635,7 @@ function updateNavigationBadges() {
   const overdueCusts = (STATE.data.customers || []).filter(c => (c.overdue || 0) > 30);
   $("badgeCustomers").textContent = `${overdueCusts.length} overdue`;
 
-  const lowStock = (STATE.data.products || []).filter(p => (p.inventory_qty || 0) <= (p.reorder_level || 10));
+  const lowStock = (STATE.data.products || []).filter(p => p.inventory_qty <= p.reorder_level);
   $("badgeInventory").textContent = `${lowStock.length} low`;
 
   const draftPOs = (STATE.data.purchase_orders || []).filter(po => po.status === 'draft');
@@ -1627,32 +1644,65 @@ function updateNavigationBadges() {
 
 // Render HOME tab
 function renderHome() {
-  const orders = STATE.data.orders || [];
-  const approved = orders.filter(o => o.status === 'approved');
-  const pending = orders.filter(o => o.status === 'pending');
-  const totalSales = approved.reduce((sum, o) => sum + (o.total_amount || 0), 0);
-  const pendingVal = pending.reduce((sum, o) => sum + (o.total_amount || 0), 0);
+  const metrics = STATE.data.metrics || {};
+  const pending = metrics.pending_orders || 0;
+  $("kpiTodaySales").textContent = pkr(metrics.today_sales);
+  $("kpiSalesMeta").textContent = `${(STATE.data.orders || []).filter(o => ['approved', 'partial'].includes(o.status)).length} fulfilled orders`;
+  $("kpiPendingOrders").textContent = pending;
+  $("kpiPendingMeta").textContent = `${pkr(metrics.pending_order_value)} total pending`;
 
-  $("kpiTodaySales").textContent = pkr(totalSales);
-  $("kpiSalesMeta").textContent = `${approved.length} orders dispatched today`;
-
-  $("kpiPendingOrders").textContent = pending.length;
-  $("kpiPendingMeta").textContent = `${pkr(pendingVal)} total pending`;
-
-  const cash = STATE.data.cash || 86000;
+  const cash = STATE.data.cash === undefined ? 0 : STATE.data.cash;
   $("kpiCashOnHand").textContent = pkr(cash);
   $("suppliersCashOnHand").textContent = pkr(cash);
+  $("kpiMarketUdhaar").textContent = pkr(metrics.outstanding_udhaar);
+  const highRisk = (STATE.data.customers || []).filter(c => c.overdue > 30 || c.owed > c.limit);
+  $("kpiRiskDebt").textContent = pkr(highRisk.reduce((sum, c) => sum + c.owed, 0));
+  $("kpiPaymentsReceived").textContent = pkr(metrics.payments_received_today);
+  $("kpiInventoryValue").textContent = pkr(metrics.inventory_value);
+  $("kpiLowStock").textContent = metrics.low_stock_items || 0;
+  $("kpiPurchaseValue").textContent = pkr(metrics.purchase_order_value);
 
-  const custs = STATE.data.customers || [];
-  const totalOwed = custs.reduce((sum, c) => sum + (c.owed || 0), 0);
-  const highRisk = custs.filter(c => (c.overdue || 0) > 30 || (c.owed || 0) > (c.limit || 0));
-  const highRiskOwed = highRisk.reduce((sum, c) => sum + (c.owed || 0), 0);
-
-  $("kpiMarketUdhaar").textContent = pkr(totalOwed);
-  $("kpiRiskDebt").textContent = pkr(highRiskOwed);
+  const attention = $("attentionRows");
+  const rows = [];
+  const triageOrders = STATE.triage.current || [];
+  triageOrders.filter(item => item.action !== "serve").forEach(item => {
+    const customer = (STATE.data.customers || []).find(c => c.name === item.customer);
+    rows.push({
+      icon: item.action === "hold" ? "!" : "📦",
+      kind: item.action === "hold" ? "risk" : "warn",
+      title: `${item.customer} order needs review`,
+      detail: item.reason || item.action.toUpperCase(),
+      button: "Review Order",
+      tab: "orders"
+    });
+  });
+  (STATE.data.products || []).filter(p => p.is_low).forEach(product => rows.push({
+    icon: "📉",
+    kind: "warn",
+    title: `${product.name}: ${product.inventory_qty} in stock`,
+    detail: `Reorder point ${product.reorder_level} · ${product.daily_sales_rate} units/day · ${product.restock_note || `suggested restock ${product.suggested_restock_qty} units`}`,
+    button: "Check Stock",
+    tab: "inventory"
+  }));
+  (STATE.data.purchase_orders || []).filter(po => po.status === "draft").forEach(po => rows.push({
+    icon: "📦",
+    kind: "info",
+    title: `Purchase order #${po.id} from ${po.supplier}`,
+    detail: `${pkr(po.total_cost)} · ${cash >= po.total_cost ? "Cash available" : "Insufficient cash"}`,
+    button: "Review PO",
+    tab: "suppliers"
+  }));
+  $("attentionHeadline").textContent = `Needs Your Attention (${rows.length} items)`;
+  attention.innerHTML = rows.length ? rows.map(row => `
+    <div class="attention-row">
+      <div class="attention-left"><div class="attention-badge-icon ${row.kind}">${row.icon}</div>
+        <div><div style="font-weight:700;font-size:13.5px;">${row.title}</div>
+        <div style="font-size:12px;color:var(--text-muted);">${row.detail}</div></div>
+      </div><button class="btn btn-sm" onclick="switchTab('${row.tab}')">${row.button}</button>
+    </div>`).join("") : `<div class="attention-row"><div>No orders need your attention.</div></div>`;
 
   // Live Activity Table
-  const acts = STATE.data.actions || [];
+  const acts = STATE.data.recent_actions || [];
   const actList = $("liveActivityList");
   actList.innerHTML = "";
   if (acts.length === 0) {
@@ -1678,8 +1728,12 @@ function renderOrders() {
   tbody.innerHTML = "";
 
   const allOrders = STATE.data.orders || [];
+  const pendingOrders = allOrders.filter(order => order.status === "pending");
 
-  allOrders.forEach(ord => {
+  if (pendingOrders.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--text-muted);padding:22px;">No orders need your attention.</td></tr>`;
+  }
+  pendingOrders.forEach(ord => {
     const triageRec = triageOrders.find(x => x.order_id === ord.id);
     const liveStatus = ord.status || 'pending';
 
@@ -1772,7 +1826,7 @@ function renderOrders() {
     tr.innerHTML = `
       <td><strong>#${ord.id}</strong></td>
       <td><strong>${ord.customer}</strong></td>
-      <td><span class="badge badge-info">${sourceLabel}</span></td>
+      <td><span class="badge badge-info">${sourceLabel}</span>${ord.source_image ? `<img src="${ord.source_image}" alt="Parchi source" title="${ord.source_filename || 'Uploaded parchi'}" style="display:block;width:40px;height:40px;object-fit:cover;border-radius:5px;margin-top:5px;">` : ""}</td>
       <td><div style="max-width: 260px; line-height: 1.35;">${itemsSummary}</div></td>
       <td class="money" style="font-weight: 700;">${pkr(ord.total_amount)}</td>
       <td>${khataHtml}</td>
@@ -1786,6 +1840,26 @@ function renderOrders() {
     `;
     tbody.appendChild(tr);
   });
+
+  const history = $("orderHistoryList");
+  const historyOrders = allOrders.filter(order => order.status !== "pending").slice().reverse();
+  history.innerHTML = historyOrders.length ? historyOrders.map(order => {
+    const source = order.source_filename || (order.source === "parchi" ? "Scanned parchi" : order.source || "manual");
+    const fulfilled = order.fulfilled_amount === null || order.fulfilled_amount === undefined ? order.total_amount : order.fulfilled_amount;
+    const itemText = (order.items || []).map(item => {
+      const done = item.fulfilled_qty || 0;
+      const remaining = item.remaining_qty || 0;
+      return `${done}/${item.qty} ${item.name}${remaining ? ` (${remaining} remaining)` : ""}`;
+    }).join(", ");
+    const status = order.status === "partial" ? "PARTIALLY FULFILLED" : order.status.toUpperCase();
+    return `<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border);">
+      ${order.source_image ? `<img src="${order.source_image}" alt="${source}" style="width:54px;height:54px;object-fit:cover;border-radius:6px;">` : ""}
+      <div style="flex:1"><strong>#${order.id} · ${order.customer}</strong><div style="font-size:12px;color:var(--text-muted);">${itemText}</div>
+      ${order.flag_reason ? `<div style="font-size:12px;color:var(--amber);">${order.flag_reason}</div>` : ""}</div>
+      <span class="badge ${order.status === "held" ? "badge-hold" : order.status === "partial" ? "badge-watch" : "badge-safe"}">${status}</span>
+      <strong>${pkr(fulfilled)}</strong>
+    </div>`;
+  }).join("") : `<div style="padding:14px;color:var(--text-muted);">No completed or held orders yet.</div>`;
 }
 
 // Render CUSTOMERS tab
@@ -1849,13 +1923,15 @@ function renderInventory() {
 
   prods.forEach(p => {
     const tr = document.createElement("tr");
-    const stock = p.inventory_qty || 0;
-    const reorder = p.reorder_level || 10;
+    const stock = p.inventory_qty === undefined ? p.stock : p.inventory_qty;
+    const reorder = p.reorder_level;
     const isCritical = stock <= reorder;
-    const runway = Math.max(1, Math.round(stock / 2.5));
+    const runway = p.daily_sales_rate > 0 ? Math.floor(stock / p.daily_sales_rate) : null;
 
-    let statusBadge = isCritical 
-      ? '<span class="badge badge-hold">Critical Low</span>' 
+    let statusBadge = stock === 0
+      ? '<span class="badge badge-hold">OUT OF STOCK</span>'
+      : isCritical
+      ? '<span class="badge badge-hold">Critical Low</span>'
       : stock < reorder * 1.5 
       ? '<span class="badge badge-watch">Watch</span>' 
       : '<span class="badge badge-safe">Healthy</span>';
@@ -1866,11 +1942,11 @@ function renderInventory() {
       <td><span class="badge badge-info">${p.category}</span></td>
       <td class="money"><strong style="color: ${isCritical ? 'var(--rose)' : 'var(--text)'};">${stock}</strong></td>
       <td class="money" style="color: var(--text-dim);">${reorder}</td>
-      <td>~2.5 units/day</td>
-      <td><span style="color: ${isCritical ? 'var(--rose)' : 'var(--text)'}; font-weight: 600;">${runway} days</span></td>
+      <td>${p.daily_sales_rate} units/day</td>
+      <td><span style="color: ${isCritical ? 'var(--rose)' : 'var(--text)'}; font-weight: 600;">${runway === null ? "—" : `${runway} days`}</span></td>
       <td>${statusBadge}</td>
       <td>
-        <button class="btn btn-sm btn-primary" onclick="switchTab('suppliers')">Restock</button>
+        <button class="btn btn-sm btn-primary" onclick="switchTab('suppliers')">${p.suggested_restock_qty > 0 ? `Restock ${p.suggested_restock_qty}` : "View POs"}</button>
       </td>
     `;
     tbody.appendChild(tr);
@@ -1888,28 +1964,31 @@ function renderSuppliers() {
     return;
   }
 
-  const currentCash = STATE.data.cash || 86000;
+  const currentCash = STATE.data.cash === undefined ? 0 : STATE.data.cash;
 
   pos.forEach(p => {
     const card = document.createElement("div");
     card.style.cssText = "background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px;";
     
-    const isApproved = p.status === 'approved';
+    const isApproved = p.status === 'approved' || p.status === 'received';
     const isCancelled = p.status === 'cancelled';
     const isSafe = currentCash >= p.total_cost;
+    const liquidityLabel = isApproved ? "Paid from cash balance" : isSafe ? "Cash available" : "Insufficient cash";
 
     let actionsHtml = '';
     if (isApproved) {
-      actionsHtml = '<span style="font-size: 12px; color: var(--emerald); font-weight: 700;">✓ Dispatched (-Cash)</span>';
+      actionsHtml = '<span style="font-size: 12px; color: var(--emerald); font-weight: 700;">✓ Received · cash paid</span>';
     } else if (isCancelled) {
       actionsHtml = '<span style="font-size: 12px; color: var(--rose); font-weight: 700;">✕ Cancelled</span>';
-    } else {
+    } else if (p.status === "draft") {
       actionsHtml = `
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-sm btn-primary" onclick="approvePO(${p.id})">Approve &amp; Deduct Cash</button>
+          <button class="btn btn-sm btn-primary" ${isSafe ? "" : "disabled"} onclick="approvePO(${p.id})">Approve &amp; Receive</button>
           <button class="btn btn-sm btn-danger" onclick="rejectPO(${p.id})">Cancel</button>
         </div>
       `;
+    } else {
+      actionsHtml = `<span style="font-size:12px;color:var(--text-muted);">${p.status}</span>`;
     }
 
     const itemsStr = (p.items || []).map(it => `${it.qty}x ${it.name}`).join(', ');
@@ -1920,7 +1999,7 @@ function renderSuppliers() {
         <div>
           <div style="font-weight: 700; font-size: 14px;">
             PO #${p.id} • ${p.supplier}
-            <span class="badge ${isApproved ? 'badge-safe' : 'badge-watch'}" style="margin-left: 8px;">${p.status.toUpperCase()}</span>
+            <span class="badge ${isApproved ? 'badge-safe' : isCancelled ? 'badge-hold' : 'badge-watch'}" style="margin-left: 8px;">${p.status.toUpperCase()}</span>
           </div>
           <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
             Items: <strong>${itemsStr}</strong>
@@ -1931,8 +2010,8 @@ function renderSuppliers() {
       <div style="text-align: right; display: flex; align-items: center; gap: 20px;">
         <div>
           <div style="font-size: 15px; font-weight: 800; color: var(--text);">${pkr(p.total_cost)}</div>
-          <div style="font-size: 11px; color: ${isSafe ? 'var(--emerald)' : 'var(--rose)'};">
-            ${isSafe ? '✓ Cash buffer safe' : '⚠️ Exceeds cash liquidity'}
+          <div style="font-size: 11px; color: ${isApproved || isSafe ? 'var(--emerald)' : 'var(--rose)'};">
+            ${isApproved ? '✓ ' : isSafe ? '✓ ' : '⚠️ '}${liquidityLabel}
           </div>
         </div>
         <div>
@@ -1966,17 +2045,17 @@ function toggleSimpleUrduMode() {
 }
 
 function renderSadaMode() {
-  const orders = STATE.data.orders || [];
-  const approved = orders.filter(o => o.status === 'approved');
-  const totalSales = approved.reduce((sum, o) => sum + (o.total_amount || 0), 0);
-  const cash = STATE.data.cash || 86000;
-
+  const metrics = STATE.data.metrics || {};
+  const cash = STATE.data.cash === undefined ? 0 : STATE.data.cash;
   const custs = STATE.data.customers || [];
   const totalOwed = custs.reduce((sum, c) => sum + (c.owed || 0), 0);
 
-  $("sadaSalesVal").textContent = pkr(totalSales);
+  $("sadaSalesVal").textContent = pkr(metrics.today_sales);
   $("sadaUdhaarVal").textContent = pkr(totalOwed);
   $("sadaCashVal").textContent = pkr(cash);
+  const riskOrder = (STATE.triage.current || []).find(o => o.action === "hold");
+  $("sadaRiskText").textContent = riskOrder ? `⚠️ ${riskOrder.customer} کے آرڈر پر توجہ درکار ہے۔` : "کوئی فوری خطرے کی اطلاع نہیں۔";
+  $("sadaRiskDetails").textContent = riskOrder ? riskOrder.reason : "";
 
   const tbody = $("sadaOrdersTableBody");
   tbody.innerHTML = "";
@@ -2065,48 +2144,191 @@ async function triggerVoiceOrderDemo() {
   }, 1600);
 }
 
-async function triggerParchiOCRDemo() {
-  const box = $("multimodalProgressBox");
-  box.style.display = "block";
-  $("multiProgressTitle").textContent = "📄 Processing Handwritten Parchi with Gemini Vision OCR...";
+function triggerParchiOCRDemo() {
+  if (STATE.simpleMode) toggleSimpleUrduMode();
+  switchTab("orders");
+  openParchiPicker();
+}
 
-  $("mStep1").className = "step-item active";
-  $("mStep1").textContent = "📄 Extracting handwritten Urdu/English text from image...";
-  $("mStep2").className = "step-item";
-  $("mStep3").className = "step-item";
-  $("mStep4").className = "step-item";
-  $("mStep5").className = "step-item";
+function openParchiPicker() {
+  $("parchiUploadPanel").style.display = "block";
+  $("parchiFileInput").click();
+}
 
-  setTimeout(() => {
-    $("mStep1").className = "step-item done";
-    $("mStep2").className = "step-item active";
-  }, 400);
+function handleParchiFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    alert("Please select a JPG, PNG, or other image file.");
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    alert("Choose an image smaller than 10 MB.");
+    return;
+  }
+  PARCHI_FILE = file;
+  PARCHI_RESULT = null;
+  $("parchiUploadPanel").style.display = "block";
+  $("parchiFileName").textContent = file.name;
+  $("parchiImageInfo").textContent = `${file.type || "Image"} · ${(file.size / 1024).toFixed(0)} KB`;
+  $("parchiReviewPanel").style.display = "none";
+  $("parchiWorkflow").style.display = "none";
+  const reader = new FileReader();
+  reader.onload = () => {
+    PARCHI_DATA_URL = reader.result;
+    $("parchiPreview").src = PARCHI_DATA_URL;
+    $("parchiPreview").style.display = "block";
+  };
+  reader.onerror = () => alert("The selected image could not be read.");
+  reader.readAsDataURL(file);
+}
 
-  setTimeout(() => {
-    $("mStep2").className = "step-item done";
-    $("mStep3").className = "step-item active";
-  }, 800);
+async function loadSampleParchi() {
+  try {
+    const imageResponse = await fetch("/api/multimodal/sample-parchi");
+    if (!imageResponse.ok) throw new Error("Sample parchi could not be downloaded.");
+    const blob = await imageResponse.blob();
+    handleParchiFile(new File([blob], "handwritten-parchi.jpg", { type: blob.type || "image/jpeg" }));
+    switchTab("orders");
+  } catch (err) {
+    alert("Sample image error: " + err.message);
+  }
+}
 
-  setTimeout(() => {
-    $("mStep3").className = "step-item done";
-    $("mStep4").className = "step-item active";
-  }, 1200);
+async function analyzeParchi() {
+  if (!PARCHI_DATA_URL || !PARCHI_FILE) {
+    alert("Choose or take a parchi image first.");
+    return;
+  }
+  const steps = [
+    "📄 Parchi received",
+    "👁️ Reading handwriting",
+    "🧾 Extracting products & quantities",
+    "🔎 Matching products with inventory",
+    "💰 Checking customer/business context",
+    "✅ Ready for merchant review"
+  ];
+  $("parchiWorkflow").style.display = "block";
+  $("parchiWorkflowSteps").innerHTML = steps.map((step, index) =>
+    `<div id="parchiStep${index}" class="step-item">${step}</div>`
+  ).join("");
+  $("parchiAnalyzeButton").disabled = true;
+  $("parchiStep0").className = "step-item done";
+  $("parchiStep1").className = "step-item active";
+  try {
+    const parsedResponse = await apiRequest("/api/multimodal/parchi-ocr", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image_base64: PARCHI_DATA_URL,
+        mime_type: PARCHI_FILE.type || "image/jpeg",
+        filename: PARCHI_FILE.name
+      })
+    });
+    PARCHI_RESULT = parsedResponse.parsed || {};
+    for (let index = 1; index < steps.length; index += 1) {
+      $(`parchiStep${index}`).className = "step-item done";
+    }
+    renderParchiReview(PARCHI_RESULT);
+  } catch (err) {
+    $("parchiWorkflowSteps").innerHTML += `<div style="color:var(--rose);margin-top:8px;">Analysis failed: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    $("parchiAnalyzeButton").disabled = false;
+  }
+}
 
-  setTimeout(async () => {
-    $("mStep4").className = "step-item done";
-    $("mStep5").className = "step-item done";
+function addParchiItemRow(detectedName, sku, quantity) {
+  const container = $("parchiItems");
+  const options = (STATE.data.products || []).map(product =>
+    `<option value="${escapeHtml(product.sku)}" ${product.sku === sku ? "selected" : ""}>${escapeHtml(product.name)} (${escapeHtml(product.sku)})</option>`
+  ).join("");
+  const row = document.createElement("div");
+  row.className = "parchi-item-row";
+  row.style.cssText = "display:grid;grid-template-columns:1fr 2fr 90px auto;gap:8px;align-items:center;margin-top:8px;";
+  row.innerHTML = `<span style="font-size:12px;color:var(--text-muted);">${escapeHtml(detectedName || "Detected item")}</span>
+    <select class="form-input parchi-sku"><option value="">Select matching product</option>${options}</select>
+    <input class="form-input parchi-qty" type="number" min="1" value="${Number(quantity) > 0 ? Number(quantity) : 1}" aria-label="Quantity">
+    <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove()">Remove</button>`;
+  container.appendChild(row);
+}
 
-    await simulateParchiOCR();
-    setTimeout(() => { box.style.display = "none"; }, 3000);
-  }, 1600);
+function renderParchiReview(parsed) {
+  const review = $("parchiReviewPanel");
+  const confidence = Number(parsed.confidence || 0);
+  const confidenceText = confidence >= 0.8 ? `Mostly understood (${Math.round(confidence * 100)}%) — verify the details.` :
+    confidence > 0 ? `Please verify the detected items (${Math.round(confidence * 100)}% confidence).` :
+    "The handwriting could not be read confidently. Add or correct the items before creating an order.";
+  review.innerHTML = `<div style="display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:18px;align-items:start;padding:16px;border:1px solid var(--border);border-radius:var(--radius-md);">
+    <div><div style="font-weight:700;margin-bottom:8px;">Original Parchi</div><img src="${PARCHI_DATA_URL}" alt="Original parchi" style="width:100%;max-height:300px;object-fit:contain;border-radius:8px;"></div>
+    <div><div style="font-weight:700;margin-bottom:8px;">DukaanOS understood</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(confidenceText)}</div>
+      <label class="form-label">Customer</label><input id="parchiCustomer" class="form-input" value="${escapeHtml(parsed.customer_name || "")}" placeholder="Enter customer name">
+      <div style="font-weight:600;margin-top:12px;">Detected item · Product match · Quantity</div>
+      <div id="parchiItems"></div>
+      <button class="btn btn-sm" style="margin-top:10px;" onclick="addParchiItemRow('', '', 1)">+ Add item manually</button>
+      <div id="parchiRecommendation" style="margin-top:12px;color:var(--text-muted);">${escapeHtml(parsed.notes || "")}</div>
+      <button id="parchiCreateOrderButton" class="btn btn-sm btn-primary" style="margin-top:12px;" onclick="createParchiOrder()">Create Order for Review</button>
+    </div></div>`;
+  (parsed.items || []).forEach(item => addParchiItemRow(item.detected_name || item.sku, item.sku, item.quantity));
+  if (!parsed.items || parsed.items.length === 0) addParchiItemRow("", "", 1);
+  review.style.display = "block";
+}
+
+async function createParchiOrder() {
+  const customerName = $("parchiCustomer").value.trim();
+  const items = Array.from(document.querySelectorAll(".parchi-item-row")).map(row => ({
+    sku: row.querySelector(".parchi-sku").value,
+    quantity: Number(row.querySelector(".parchi-qty").value)
+  })).filter(item => item.sku && Number.isInteger(item.quantity) && item.quantity > 0);
+  if (!customerName || items.length === 0) {
+    alert("Enter a customer and select at least one valid product and quantity.");
+    return;
+  }
+  $("parchiCreateOrderButton").disabled = true;
+  try {
+    const order = await apiRequest("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customer_name: customerName,
+        items,
+        source: "parchi",
+        notes: PARCHI_RESULT.notes || "Order transcribed from uploaded parchi",
+        image_base64: PARCHI_DATA_URL,
+        filename: PARCHI_FILE.name
+      })
+    });
+    await fetchLiveState();
+    const recommendation = (STATE.triage.current || []).find(item => item.order_id === order.id);
+    $("parchiRecommendation").textContent = recommendation
+      ? `Order #${order.id} · ${recommendation.action.toUpperCase()}: ${recommendation.reason}`
+      : `Order #${order.id} · Rs. ${Number(order.total_amount).toLocaleString("en-US")} · queued for review.`;
+    showToast(`Parchi converted to pending order #${order.id}.`);
+  } catch (err) {
+    $("parchiCreateOrderButton").disabled = false;
+    alert("Could not create order: " + err.message);
+  }
+}
+
+function removeParchiImage() {
+  PARCHI_FILE = null;
+  PARCHI_DATA_URL = null;
+  PARCHI_RESULT = null;
+  $("parchiFileInput").value = "";
+  $("parchiPreview").removeAttribute("src");
+  $("parchiPreview").style.display = "none";
+  $("parchiFileName").textContent = "Drop a parchi image here or click to choose";
+  $("parchiImageInfo").textContent = "";
+  $("parchiWorkflow").style.display = "none";
+  $("parchiReviewPanel").style.display = "none";
 }
 
 // Order Actions
 async function approveOrder(orderId) {
   try {
-    const res = await fetch(`/api/orders/${orderId}/approve`, { method: "POST" });
-    const data = await res.json();
-    showToast(`Order #${orderId} approved! Inventory deducted and sales updated.`);
+    const data = await apiRequest(`/api/orders/${orderId}/approve`, { method: "POST" });
+    showToast(data.status === "partial"
+      ? `Order #${orderId} partially fulfilled. Remaining quantities are in Order History.`
+      : `Order #${orderId} approved and fulfilled.`);
     await fetchLiveState();
   } catch (err) {
     alert("Approval error: " + err);
@@ -2115,7 +2337,7 @@ async function approveOrder(orderId) {
 
 async function holdOrder(orderId) {
   try {
-    const res = await fetch(`/api/orders/${orderId}/hold`, {
+    await apiRequest(`/api/orders/${orderId}/hold`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reason: "Held by merchant due to credit risk" })
@@ -2129,8 +2351,7 @@ async function holdOrder(orderId) {
 
 async function batchApproveSafeOrders() {
   try {
-    const res = await fetch("/api/orders/batch-approve-safe", { method: "POST" });
-    const data = await res.json();
+    const data = await apiRequest("/api/orders/batch-approve-safe", { method: "POST" });
     showToast(`Batch approved ${data.approved_count} safe orders! Stock deducted.`);
     await fetchLiveState();
   } catch (err) {
@@ -2141,8 +2362,8 @@ async function batchApproveSafeOrders() {
 // Purchase Order Actions
 async function approvePO(poId) {
   try {
-    const res = await fetch(`/api/purchase-orders/${poId}/approve`, { method: "POST" });
-    showToast(`Purchase Order #${poId} approved! Cash deducted and stock replenished.`);
+    const data = await apiRequest(`/api/purchase-orders/${poId}/approve`, { method: "POST" });
+    showToast(`Purchase Order #${poId} received. ${pkr(data.cash_remaining)} cash remains.`);
     await fetchLiveState();
   } catch (err) {
     alert("PO Approval error: " + err);
@@ -2151,7 +2372,7 @@ async function approvePO(poId) {
 
 async function rejectPO(poId) {
   try {
-    const res = await fetch(`/api/purchase-orders/${poId}/reject`, { method: "POST" });
+    await apiRequest(`/api/purchase-orders/${poId}/reject`, { method: "POST" });
     showToast(`Purchase Order #${poId} cancelled.`);
     await fetchLiveState();
   } catch (err) {
@@ -2161,8 +2382,7 @@ async function rejectPO(poId) {
 
 async function batchApproveSafePOs() {
   try {
-    const res = await fetch("/api/purchase-orders/batch-approve-safe", { method: "POST" });
-    const data = await res.json();
+    const data = await apiRequest("/api/purchase-orders/batch-approve-safe", { method: "POST" });
     showToast(`Batch approved ${data.approved_count} POs (Total: ${pkr(data.total_cost)}).`);
     await fetchLiveState();
   } catch (err) {
@@ -2173,7 +2393,7 @@ async function batchApproveSafePOs() {
 // Payment Modal Actions
 function openPaymentFor(customerName, owed) {
   $("payCustomerName").value = customerName;
-  $("payAmount").value = owed > 0 ? owed : 5000;
+  $("payAmount").value = owed;
   openPaymentModal();
 }
 function openPaymentModal() { $("paymentModal").classList.add("open"); }
@@ -2190,13 +2410,13 @@ async function submitQuickPayment() {
   }
 
   try {
-    const res = await fetch("/api/customers/payment", {
+    const result = await apiRequest("/api/khata/payment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ customer_name: name, amount: amt, note })
     });
     closePaymentModal();
-    showToast(`Repayment of ${pkr(amt)} recorded for ${name}! Added to available cash.`);
+    showToast(`Repayment of ${pkr(result.amount_paid)} recorded for ${result.customer}. Added to available cash.`);
     await fetchLiveState();
   } catch (err) {
     alert("Payment error: " + err);
@@ -2243,12 +2463,19 @@ async function deletePolicy(policyId) {
 // Multimodal Ingestion Calls
 async function simulateVoiceOrder(customer, transcript) {
   try {
-    const res = await fetch("/api/multimodal/voice-note", {
+    const data = await apiRequest("/api/multimodal/voice-note", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: transcript })
     });
-    showToast(`Spoken order ingested from ${customer}!`);
+    const result = data.action_result;
+    if (!result) {
+      alert(data.message || data.parsed?.summary || "The voice note needs review; no order was created.");
+      return;
+    }
+    showToast(result.type === "order_created"
+      ? `Voice order #${result.order_id} queued for ${customer}.`
+      : `Voice action processed: ${result.type}.`);
     await fetchLiveState();
     switchTab("orders");
   } catch (err) {
@@ -2256,24 +2483,9 @@ async function simulateVoiceOrder(customer, transcript) {
   }
 }
 
-async function simulateParchiOCR() {
-  try {
-    const res = await fetch("/api/multimodal/parchi-ocr", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image_base64: "sample_parchi_slip" })
-    });
-    showToast("Handwritten Parchi OCR parsed by Gemini Vision!");
-    await fetchLiveState();
-    switchTab("orders");
-  } catch (err) {
-    alert("OCR error: " + err);
-  }
-}
-
 async function simulateWhatsAppOrder() {
   try {
-    const res = await fetch("/api/whatsapp/simulate-incoming", {
+    const data = await apiRequest("/api/whatsapp/simulate-incoming", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2282,7 +2494,9 @@ async function simulateWhatsAppOrder() {
         message_type: "order"
       })
     });
-    showToast("Incoming WhatsApp order received and triaged!");
+    showToast(data.order_id
+      ? `WhatsApp order #${data.order_id} added to review.`
+      : data.agent_reply);
     await fetchLiveState();
     switchTab("orders");
   } catch (err) {
@@ -2331,37 +2545,17 @@ async function sendCopilotMessage() {
   history.scrollTop = history.scrollHeight;
 }
 
-// Guided 30s Judge Tour
+// Guided live transaction
 async function runAhmedMorningStory() {
-  showToast("▶ Starting Ahmed's Morning Triage Walkthrough...");
-
-  setTimeout(() => {
-    switchTab("orders");
-    showToast("Step 1: Inspecting morning orders. Zubair Canteen flagged HOLD due to 45d overdue debt.");
-  }, 1000);
-
-  setTimeout(async () => {
-    const safeOrder = (STATE.data.orders || []).find(o => (o.customer === "Tariq Snacks" || o.customer === "Noor Mart") && o.status === 'pending');
-    if (safeOrder) {
-      await approveOrder(safeOrder.id);
-      showToast(`Step 2: Approved safe cash order for ${safeOrder.customer} (+${pkr(safeOrder.total)} sales).`);
-    }
-  }, 3500);
-
-  setTimeout(() => {
-    switchTab("inventory");
-    showToast("Step 3: Inventory updated! Cooking Oil 5L reached reorder threshold.");
-  }, 6000);
-
-  setTimeout(() => {
-    switchTab("suppliers");
-    showToast("Step 4: Restock Intelligence auto-drafted Sufi Oil PO within cash reserves.");
-  }, 8500);
-
-  setTimeout(() => {
-    switchTab("home");
-    showToast("✓ Morning Triage Complete! Shop cash protected and orders dispatched.");
-  }, 11000);
+  await fetchLiveState();
+  switchTab("orders");
+  const recommendation = (STATE.triage.current || []).find(item => item.action === "serve");
+  if (!recommendation) {
+    showToast("No fully fulfillable orders are ready for this guided action.");
+    return;
+  }
+  await approveOrder(recommendation.order_id);
+  switchTab("home");
 }
 
 // Judge 1-Click Login
@@ -2384,8 +2578,9 @@ async function loginDemoJudge() {
 
 // Reset Demo State
 async function resetDemoStore() {
+  if (!confirm("Reset all demo customers, orders, stock, payments, purchases, cash, and activity?")) return;
   try {
-    await fetch("/demo/reset", { method: "POST" });
+    await apiRequest("/demo/reset", { method: "POST" });
     showToast("Demo store reset to fresh morning state!");
     await fetchLiveState();
     switchTab("home");
@@ -2432,6 +2627,19 @@ async function submitOnboarding() {
 
 // Initial Boot
 window.addEventListener("DOMContentLoaded", () => {
+  const dropZone = $("parchiDropZone");
+  dropZone.addEventListener("dragover", event => {
+    event.preventDefault();
+    dropZone.style.borderColor = "var(--indigo)";
+  });
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.style.borderColor = "var(--border)";
+  });
+  dropZone.addEventListener("drop", event => {
+    event.preventDefault();
+    dropZone.style.borderColor = "var(--border)";
+    handleParchiFile(event.dataTransfer.files && event.dataTransfer.files[0]);
+  });
   fetchLiveState();
 });
 </script>
