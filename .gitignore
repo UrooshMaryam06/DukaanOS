@@ -5,3 +5,9 @@ __pycache__/
 node_modules/
 
 backend/test_inputs/
+
+.env.*
+!.env.example
+*.db
+.venv/
+.vscode/

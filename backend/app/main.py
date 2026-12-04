@@ -1,12 +1,29 @@
-from fastapi import FastAPI, Depends, HTTPException
+import os
+from pathlib import Path
+from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
-from app.database.database import SessionLocal
+from app.database.database import SessionLocal, engine, Base
 from app.database.models import (Product, Order, Supplier, PurchaseOrder,
                                  PurchaseOrderItem, AgentAction)
+from app.database.seed import seed
 from app.agent.agent import run_agent, AgentUnavailable
 
-app = FastAPI(title="DukaanOS")
+app = FastAPI(title="DukaanOS - Pakistani Retail AI Operating System", version="2.0.0")
 
+# CORS middleware for modern frontend development
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+STATIC_DIR = Path(__file__).parent / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+DASHBOARD_FILE = STATIC_DIR / "dukaanos.html"
 
 def get_db():
     db = SessionLocal()
@@ -17,40 +34,58 @@ def get_db():
 
 
 class RunRequest(BaseModel):
-    goal: str = "Review today's operations and handle any stock problems."
+    goal: str = "Review today's operations, run credit triage, and handle any stock shortages."
+
+
+@app.on_event("startup")
+def startup_event():
+    # Automatically ensure tables and initial demo data are present
+    Base.metadata.create_all(engine)
+    db = SessionLocal()
+    try:
+        if db.query(Product).count() == 0 or db.query(Order).count() == 0:
+            seed(force_refresh=False)
+    finally:
+        db.close()
 
 
 @app.get("/")
-def root():
-    return {"app": "DukaanOS", "store": "Kiryana Plus"}
+def root(request: Request):
+    # Default to serving the rich single-page shop application for browsers
+    accept = request.headers.get("accept", "")
+    if "application/json" in accept and "text/html" not in accept:
+        return {"app": "DukaanOS", "version": "2.0.0", "store": "Ahmed General Store (Kiryana & Wholesale)", "dashboard": "/app"}
+    return FileResponse(DASHBOARD_FILE)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "system": "DukaanOS Agentic Engine"}
 
 
 @app.get("/inventory")
 def inventory(db=Depends(get_db)):
     return [{"sku": p.sku, "name": p.name, "category": p.category,
-             "stock": p.inventory.quantity, "reorder_level": p.inventory.reorder_level,
-             "supplier": p.supplier.name}
+             "stock": p.inventory.quantity if p.inventory else 0,
+             "reorder_level": p.inventory.reorder_level if p.inventory else 10,
+             "supplier": p.supplier.name if p.supplier else "N/A"}
             for p in db.query(Product).order_by(Product.id).all()]
 
 
 @app.get("/orders")
 def orders(db=Depends(get_db)):
     return [{"id": o.id, "customer": o.customer_name, "status": o.status,
-             "total_amount": o.total_amount, "flag_reason": o.flag_reason}
+             "total_amount": o.total_amount, "flag_reason": o.flag_reason,
+             "source": getattr(o, "source", "direct") or "direct"}
             for o in db.query(Order).order_by(Order.id).all()]
 
 
 @app.get("/purchase-orders")
 def purchase_orders(db=Depends(get_db)):
     result = []
-    for po in db.query(PurchaseOrder).order_by(PurchaseOrder.id).all():
+    for po in db.query(PurchaseOrder).order_by(PurchaseOrder.id.desc()).all():
         supplier = db.get(Supplier, po.supplier_id)
-        result.append({"id": po.id, "supplier": supplier.name,
+        result.append({"id": po.id, "supplier": supplier.name if supplier else "Supplier",
                        "status": po.status, "total_cost": po.total_cost})
     return result
 
@@ -58,8 +93,8 @@ def purchase_orders(db=Depends(get_db)):
 @app.get("/agent/actions")
 def agent_actions(db=Depends(get_db)):
     return [{"id": a.id, "tool": a.tool_name, "status": a.status,
-             "description": a.description}
-            for a in db.query(AgentAction).order_by(AgentAction.id).all()]
+             "description": a.description, "timestamp": a.timestamp.strftime("%H:%M:%S") if a.timestamp else ""}
+            for a in db.query(AgentAction).order_by(AgentAction.id.desc()).limit(20).all()]
 
 
 @app.post("/agent/run")
@@ -71,24 +106,15 @@ def agent_run(req: RunRequest | None = None):
 
 
 @app.post("/demo/reset")
-def demo_reset(db=Depends(get_db)):
-    db.query(Order).update({"status": "pending", "flag_reason": None})
-    db.query(PurchaseOrderItem).delete()
-    db.query(PurchaseOrder).delete()
-    db.query(AgentAction).delete()
-    db.commit()
-    return {"status": "reset", "message": "Samosa scenario restored"}
-
-
-from pathlib import Path
-from fastapi.responses import FileResponse
-
-DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
+def demo_reset():
+    seed(force_refresh=True)
+    return {"status": "reset", "message": "DukaanOS reset to clean Kiryana Plus initial state with full Pakistan demo data"}
 
 
 @app.get("/dashboard", include_in_schema=False)
+@app.get("/app", include_in_schema=False)
 def dashboard():
-    return FileResponse(DASHBOARD)
+    return FileResponse(DASHBOARD_FILE)
 
 
 @app.post("/purchase-orders/{po_id}/approve")
@@ -99,7 +125,21 @@ def approve_po(po_id: int, db=Depends(get_db)):
     if po.status != "draft":
         raise HTTPException(status_code=400, detail=f"PO is already {po.status}")
     po.status = "approved"
+    from app.database.models_v2 import CashPosition
+    cp = db.query(CashPosition).first()
+    if cp:
+        cp.cash_on_hand = max(0.0, cp.cash_on_hand - po.total_cost)
+    for it in po.items:
+        if it.product and it.product.inventory:
+            it.product.inventory.quantity += it.quantity
     db.add(AgentAction(tool_name="human_approval", status="success",
-                       description=f"PO #{po.id} approved by shop owner"))
+                       description=f"PO #{po.id} approved by shop owner (PKR {po.total_cost:,.0f} paid)"))
     db.commit()
     return {"id": po.id, "status": po.status}
+
+
+from app.routes_v2 import router as v2_router
+from app.routes.auth import router as auth_router
+
+app.include_router(v2_router)
+app.include_router(auth_router)

@@ -6,6 +6,7 @@ from .database import Base
 class Supplier(Base):
     __tablename__ = "suppliers"
     id = Column(Integer, primary_key=True)
+    shop_id = Column(Integer, ForeignKey("shops.id"), nullable=True)
     name = Column(String, nullable=False)
     contact = Column(String)
     minimum_order_quantity = Column(Integer, default=1)
@@ -13,6 +14,7 @@ class Supplier(Base):
 class Product(Base):
     __tablename__ = "products"
     id = Column(Integer, primary_key=True)
+    shop_id = Column(Integer, ForeignKey("shops.id"), nullable=True)
     name = Column(String, nullable=False)
     sku = Column(String, unique=True)
     category = Column(String)
@@ -35,12 +37,16 @@ class Inventory(Base):
 class Order(Base):
     __tablename__ = "orders"
     id = Column(Integer, primary_key=True)
+    shop_id = Column(Integer, ForeignKey("shops.id"), nullable=True)
     customer_name = Column(String)
     status = Column(String, default="pending")
     flag_reason = Column(Text)
     order_date = Column(DateTime, default=datetime.utcnow)
     total_amount = Column(Float, default=0)
-    items = relationship("OrderItem", back_populates="order")
+    source = Column(String, default="direct") # direct, whatsapp, voice_note, parchi
+    notes = Column(Text, nullable=True)
+    items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+
 
 class OrderItem(Base):
     __tablename__ = "order_items"
@@ -54,6 +60,7 @@ class OrderItem(Base):
 class PurchaseOrder(Base):
     __tablename__ = "purchase_orders"
     id = Column(Integer, primary_key=True)
+    shop_id = Column(Integer, ForeignKey("shops.id"), nullable=True)
     supplier_id = Column(Integer, ForeignKey("suppliers.id"))
     status = Column(String, default="draft")
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -68,6 +75,7 @@ class PurchaseOrderItem(Base):
     quantity = Column(Integer)
     unit_cost = Column(Float)
     purchase_order = relationship("PurchaseOrder", back_populates="items")
+    product = relationship("Product")
 
 class AgentAction(Base):
     __tablename__ = "agent_actions"

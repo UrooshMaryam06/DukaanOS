@@ -66,7 +66,7 @@ def create_purchase_order(db, sku, shortage):
                              quantity=qty, unit_cost=p.cost_price))
     db.commit()
     log_action(db, "create_purchase_order", "success",
-               f"Draft PO #{po.id}: {qty} x {p.name} from {p.supplier.name}, PKR {total:,.0f}")
+               f"Draft PO #{po.id}: {qty} x {p.name} from {p.supplier.name}, Rs. {total:,.0f}")
     return {"po_id": po.id, "supplier": p.supplier.name, "quantity": qty,
             "unit_cost": p.cost_price, "total_cost": total, "moq": moq}
 
@@ -91,3 +91,78 @@ def flag_unfulfillable_orders(db, sku):
     log_action(db, "flag_unfulfillable_orders", "warning",
                f"Flagged {len(flagged)} order(s) for {p.name}")
     return {"flagged_orders": flagged}
+
+
+def get_customer_khata(db, customer_name: str):
+    from app.database.models_v2 import Customer
+    c = db.query(Customer).filter(Customer.name.ilike(f"%{customer_name}%")).first()
+    if not c:
+        return {"error": f"Customer '{customer_name}' not found"}
+    result = {
+        "name": c.name,
+        "phone": c.phone,
+        "credit_limit": c.credit_limit,
+        "balance_owed": c.balance_owed,
+        "days_overdue": c.days_overdue,
+        "on_time_rate": c.on_time_rate,
+        "status": "critical_defaulter" if c.days_overdue > 30 else "healthy" if c.days_overdue == 0 else "watch"
+    }
+    log_action(db, "get_customer_khata", "success", f"Khata checked for {c.name}: Rs. {c.balance_owed:,.0f} owed, {c.days_overdue}d overdue")
+    return result
+
+
+def record_payment(db, customer_name: str, amount: float, note: str = "Cash settlement"):
+    from app.database.models_v2 import Customer, LedgerEntry, CashPosition
+    c = db.query(Customer).filter(Customer.name.ilike(f"%{customer_name}%")).first()
+    if not c:
+        return {"error": f"Customer '{customer_name}' not found"}
+    c.balance_owed = max(0.0, c.balance_owed - amount)
+    if c.balance_owed == 0:
+        c.days_overdue = 0
+    db.add(LedgerEntry(customer=c.name, amount=-amount, note=note))
+    cp = db.query(CashPosition).first()
+    if cp:
+        cp.cash_on_hand += amount
+    db.commit()
+    log_action(db, "record_payment", "success", f"Recorded payment of Rs. {amount:,.0f} for {c.name}. New balance: Rs. {c.balance_owed:,.0f}")
+    return {"customer": c.name, "amount_paid": amount, "new_balance": c.balance_owed, "days_overdue": c.days_overdue}
+
+
+def run_triage_and_allocation(db, dry_run: bool = False):
+    from app.agent.triage import triage, active_policies
+    policies = active_policies(db)
+    decisions = triage(db, policies=policies, dry_run=dry_run)
+    held = sum(1 for d in decisions if d["action"] == "hold")
+    served = sum(1 for d in decisions if d["action"] == "serve")
+    partial = sum(1 for d in decisions if d["action"] == "partial")
+    total_risk = sum(d.get("risk_amount", 0) for d in decisions if d["action"] == "hold")
+    log_action(db, "triage_orders", "success", f"Triaged {len(decisions)} orders: {served} served, {partial} partial, {held} held (Rs. {total_risk:,.0f} risk avoided)")
+    return {"total": len(decisions), "served": served, "partial": partial, "held": held, "risk_avoided": total_risk, "decisions": decisions}
+
+
+def send_customer_whatsapp(db, customer_name: str, message: str, message_type: str = "alert"):
+    from app.database.models_v2 import WhatsAppMessage, Customer
+    c = db.query(Customer).filter(Customer.name.ilike(f"%{customer_name}%")).first()
+    phone = c.phone if c else "0300-1234567"
+    actual_name = c.name if c else customer_name
+    db.add(WhatsAppMessage(customer_name=actual_name, phone=phone, sender="dukaanos", message=message, message_type=message_type))
+    db.commit()
+    log_action(db, "send_customer_whatsapp", "success", f"Sent WhatsApp ({message_type}) to {actual_name}: {message[:60]}...")
+    return {"customer": actual_name, "phone": phone, "status": "sent", "message": message}
+
+
+def get_financial_summary(db):
+    from app.database.models_v2 import CashPosition, Customer
+    cp = db.query(CashPosition).first()
+    cash = cp.cash_on_hand if cp else 0
+    total_receivables = sum(c.balance_owed for c in db.query(Customer).all())
+    at_risk_receivables = sum(c.balance_owed for c in db.query(Customer).filter(Customer.days_overdue > 15).all())
+    draft_pos = sum(po.total_cost for po in db.query(PurchaseOrder).filter_by(status="draft").all())
+    return {
+        "cash_on_hand": cash,
+        "total_receivables": total_receivables,
+        "at_risk_receivables": at_risk_receivables,
+        "pending_po_commitments": draft_pos,
+        "net_working_capital": (cash + total_receivables) - draft_pos
+    }
+
